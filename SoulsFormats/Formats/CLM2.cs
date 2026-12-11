@@ -1,9 +1,12 @@
 ﻿using System.Collections.Generic;
+using System.IO;
+using System.Numerics;
 
 namespace SoulsFormats
 {
     /// <summary>
-    /// Companion file to a FLVER that has something to do with cloth, probably.
+    /// Companion file to a FLVER that maps vertices outside faceset FSFlags.None to vertices within it.
+    /// I suppose it's used to avoid creating a separate LOD system on the Havok side.
     /// </summary>
     public class CLM2 : SoulsFile<CLM2>
     {
@@ -79,9 +82,141 @@ namespace SoulsFormats
         }
 
         /// <summary>
-        /// A list of entries that control something or other in a corresponding FLVER mesh.
+        /// Fills CLM2 with meshes and their entries from given FLVER.
         /// </summary>
-        public class Mesh : List<Mesh.Entry>
+        protected void Fill(FLVER2 flver)
+        {
+            // BB/DS3 are earliest appearing FLVER version with CLM2.
+            if (flver.Header.Version < 0x20013)
+            {
+                throw new InvalidDataException($"FLVER version 0x{flver.Header.Version:X} has no CLM2.");
+            }
+
+            Meshes = new List<Mesh>();
+            List<FLVER2.Mesh> meshes = flver.Meshes;
+            for (int i = 0; i < meshes.Count; i++)
+            {
+                List<Mesh.Entry> entries = new List<Mesh.Entry>();
+                FLVER2.Mesh mesh = meshes[i];
+                List<FLVER.Vertex> vertices = mesh.Vertices;
+
+                // only cloth meshes have entries in clm2
+                if (!flver.Materials[mesh.MaterialIndex].MTD.ToLowerInvariant().Contains("_cloth") || vertices.Count == 0)
+                {
+                    Meshes.Add(new Mesh(entries));
+                    continue;
+                }
+                // bunch of checks
+                if (vertices.Count > short.MaxValue + 1)
+                {
+                    throw new InvalidDataException($"Cloth mesh {i} has more than 32768 vertices. CLM2 indices are 16 bit.");
+                }
+                if (mesh.FaceSets.Count == 0)
+                {
+                    throw new InvalidDataException($"Cloth mesh {i} has no face sets.");
+                }
+
+                // find faceset FSFlags.None and other facesets
+                FLVER2.FaceSet LOD0FaceSet = null;
+                List<FLVER2.FaceSet> nonLod0FaceSet = new List<FLVER2.FaceSet>();
+                foreach (FLVER2.FaceSet faceSet in mesh.FaceSets)
+                {
+                    if (faceSet.Flags == FLVER2.FaceSet.FSFlags.None)
+                    {
+                        LOD0FaceSet = faceSet;
+                        continue;
+                    }
+                    nonLod0FaceSet.Add(faceSet);
+                }
+                if (LOD0FaceSet == null)
+                {
+                    LOD0FaceSet = mesh.FaceSets[0];
+                    nonLod0FaceSet.RemoveAt(0);
+                }
+
+                // get indices of faceset FSFlags.None and indices that aren't in it
+                HashSet<int> Lod0Indices = new HashSet<int>();
+                HashSet<int> NonLod0Indices = new HashSet<int>();
+                foreach (int index in LOD0FaceSet.Indices)
+                {
+                    Lod0Indices.Add(index);
+                }
+                foreach (FLVER2.FaceSet faceSet in nonLod0FaceSet)
+                {
+                    foreach (int index in faceSet.Indices)
+                    {
+                        if (!Lod0Indices.Contains(index))
+                            NonLod0Indices.Add(index);
+                    }
+                }
+                List<int> Lod0Sorted = new List<int>(Lod0Indices);
+                List<int> NonLod0Sorted = new List<int>(NonLod0Indices);
+                Lod0Sorted.Sort();
+                NonLod0Sorted.Sort();
+
+                Dictionary<Vector3, int> lod0ByPosition = new Dictionary<Vector3, int>();
+                foreach (int index in Lod0Sorted)
+                {
+                    lod0ByPosition.TryAdd(vertices[index].Position, index);
+                }
+
+                // first check exact position match in faceset FSFlags.None (happenns most of the time), fallback to closest vertex.
+                foreach (int index in NonLod0Sorted)
+                {
+                    Vector3 position = vertices[index].Position;
+
+                    int lod0Index;
+                    if (lod0ByPosition.ContainsKey(position))
+                    {
+                        lod0Index = lod0ByPosition[position];
+                    }
+                    else
+                    {
+                        lod0Index = FindClosest(vertices, Lod0Sorted, position);
+                    }
+
+                    Mesh.Entry entry = new Mesh.Entry((short)lod0Index, (short)index);
+                    entries.Add(entry);
+                }
+
+                // apparently sorted in actual files
+                entries.Sort(CompareEntries);
+                Meshes.Add(new Mesh(entries));
+            }
+        }
+
+        private static int FindClosest(List<FLVER.Vertex> vertices, List<int> lod0Sorted, Vector3 position)
+        {
+            int closestIndex = -1;
+            float closestDistance = float.MaxValue;
+
+            foreach (int index in lod0Sorted)
+            {
+                float distance = Vector3.DistanceSquared(position, vertices[index].Position);
+                if (distance < closestDistance)
+                {
+                    closestDistance = distance;
+                    closestIndex = index;
+                }
+            }
+
+            return closestIndex;
+        }
+
+        private static int CompareEntries(Mesh.Entry a, Mesh.Entry b)
+        {
+            if (a.lod0Index != b.lod0Index)
+            {
+                return a.lod0Index.CompareTo(b.lod0Index);
+            }
+
+            return a.nonLod0Index.CompareTo(b.nonLod0Index);
+        }
+
+        /// <summary>
+        /// A corresponding to FLVER per mesh list of vertex index pairs used to bind vertices outside faceset FSFlags.None to vertices within it for Havok cloth simulated meshes. Empty for not simulated meshes.
+        /// </summary>
+        public partial class Mesh : List<Mesh.Entry>
         {
             internal Mesh(BinaryReaderEx br) : base()
             {
@@ -97,6 +232,8 @@ namespace SoulsFormats
                 }
                 br.StepOut();
             }
+
+            internal Mesh(List<Mesh.Entry> entries) : base(entries) { }
 
             internal void WriteHeader(BinaryWriterEx bw, int index)
             {
@@ -120,41 +257,40 @@ namespace SoulsFormats
                     bw.Pad(8);
                 }
             }
-
             /// <summary>
-            /// Unknown what this does.
+            /// Maps a vertex outside faceset FSFlags.None to a vertex within it.
             /// </summary>
             public class Entry
             {
                 /// <summary>
-                /// Unknown.
+                /// Index to vertex in faceset FSFlags.None
                 /// </summary>
-                public short Unk00 { get; set; }
+                public short lod0Index { get; set; }
 
                 /// <summary>
-                /// Unknown.
+                /// Index to vertex not included in faceset FSFlags.None vertices.
                 /// </summary>
-                public short Unk02 { get; set; }
+                public short nonLod0Index { get; set; }
 
                 /// <summary>
                 /// Creates a new Entry with the given values.
                 /// </summary>
-                public Entry(short unk00, short unk02)
+                public Entry(short lod0_index, short outer_index)
                 {
-                    Unk00 = unk00;
-                    Unk02 = unk02;
+                    lod0Index = lod0_index;
+                    nonLod0Index = outer_index;
                 }
 
                 internal Entry(BinaryReaderEx br)
                 {
-                    Unk00 = br.ReadInt16();
-                    Unk02 = br.ReadInt16();
+                    lod0Index = br.ReadInt16();
+                    nonLod0Index = br.ReadInt16();
                 }
 
                 internal void Write(BinaryWriterEx bw)
                 {
-                    bw.WriteInt16(Unk00);
-                    bw.WriteInt16(Unk02);
+                    bw.WriteInt16(lod0Index);
+                    bw.WriteInt16(nonLod0Index);
                 }
 
                 /// <summary>
@@ -162,7 +298,7 @@ namespace SoulsFormats
                 /// </summary>
                 public override string ToString()
                 {
-                    return $"{Unk00} - {Unk02}";
+                    return $"{lod0Index} - {nonLod0Index}";
                 }
             }
         }
