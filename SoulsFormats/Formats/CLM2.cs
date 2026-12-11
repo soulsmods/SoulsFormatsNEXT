@@ -216,7 +216,7 @@ namespace SoulsFormats
         /// <summary>
         /// A corresponding to FLVER per mesh list of vertex index pairs used to bind vertices outside faceset FSFlags.None to vertices within it for Havok cloth simulated meshes. Empty for not simulated meshes.
         /// </summary>
-        public partial class Mesh : List<Mesh.Entry>
+        public class Mesh : List<Mesh.Entry>
         {
             internal Mesh(BinaryReaderEx br) : base()
             {
