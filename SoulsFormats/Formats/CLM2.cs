@@ -84,7 +84,7 @@ namespace SoulsFormats
         /// <summary>
         /// Fills CLM2 with meshes and their entries from given FLVER.
         /// </summary>
-        protected void Fill(FLVER2 flver)
+        public void Fill(FLVER2 flver)
         {
             // BB/DS3 are earliest appearing FLVER version with CLM2.
             if (flver.Header.Version < 0x20013)
