@@ -21,7 +21,7 @@ namespace SoulsFormats
             public Vector3 Position
             {
                 get => Positions[0];
-                set => Positions[0] = value;
+                set => SetPrimary(Positions, value);
             }
 
             /// <summary>
@@ -45,7 +45,7 @@ namespace SoulsFormats
             public Vector3 Normal
             {
                 get => Normals[0];
-                set => Normals[0] = value;
+                set => SetPrimary(Normals, value);
             }
 
             /// <summary>
@@ -59,7 +59,7 @@ namespace SoulsFormats
             public int NormalW
             {
                 get => NormalWs[0];
-                set => NormalWs[0] = value;
+                set => SetPrimary(NormalWs, value);
             }
 
             /// <summary>
@@ -93,6 +93,15 @@ namespace SoulsFormats
             private Queue<Vector3> _uvQueue;
             private Queue<Vector4> _tangentQueue;
             private Queue<VertexColor> _colorQueue;
+
+            // Initialize a new vertex's primary value or replace it without changing additional values.
+            private static void SetPrimary<T>(List<T> values, T value)
+            {
+                if (values.Count == 0)
+                    values.Add(value);
+                else
+                    values[0] = value;
+            }
 
             /// <summary>
             /// Create a Vertex with null or empty values.
