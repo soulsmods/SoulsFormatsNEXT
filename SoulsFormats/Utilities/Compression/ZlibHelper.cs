@@ -24,13 +24,14 @@ namespace SoulsFormats.Compression
         /// <summary>
         /// Compresses data and writes it to a BinaryWriterEx with Zlib wrapper.
         /// </summary>
-        public static int WriteZlib(BinaryWriterEx bw, byte formatByte, byte[] input)
+        public static int WriteZlib(BinaryWriterEx bw, byte formatByte, byte[] input, int compressionLevel = -1)
         {
             long start = bw.Position;
             bw.WriteByte(0x78);
             bw.WriteByte(formatByte);
 
-            using (var deflateStream = new DeflateStream(bw.Stream, CompressionMode.Compress, true))
+            var options = new ZLibCompressionOptions { CompressionLevel = compressionLevel };
+            using (var deflateStream = new DeflateStream(bw.Stream, options, true))
             {
                 deflateStream.Write(input, 0, input.Length);
             }
