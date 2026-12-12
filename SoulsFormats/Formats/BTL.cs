@@ -81,7 +81,10 @@ namespace SoulsFormats
                 long nameOffset = bw.Position - namesStart;
                 nameOffsets.Add(nameOffset);
                 bw.WriteUTF16(entry.Name, true);
-                if (nameOffset % 0x10 != 0)
+                // Bloodborne's version-2, long-offset name table aligns each name to 8 bytes.
+                if (Version == 2 && LongOffsets)
+                    bw.PadRelative(namesStart, 8);
+                else if (nameOffset % 0x10 != 0)
                     bw.WritePattern((int)(0x10 - (nameOffset % 0x10)), 0x00);
             }
 
