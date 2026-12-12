@@ -170,10 +170,10 @@ namespace SoulsFormats
                         int unk04 = br.GetInt32(0x4);
                         int unk10 = br.GetInt32(0x10);
                         int unk14 = br.GetInt32(0x14);
-                        byte unk30 = br.GetByte(0x30);
+                        byte dfltCompressionLevel = br.GetByte(0x30);
                         byte unk38 = br.GetByte(0x38);
 
-                        compression = new DcxDfltCompressionInfo(unk04, unk10, unk14, unk30, unk38);
+                        compression = new DcxDfltCompressionInfo(unk04, unk10, unk14, dfltCompressionLevel, unk38);
                         break;
                     case "KRAK":
                         byte compressionLevel = br.GetByte(0x30);
@@ -392,7 +392,7 @@ namespace SoulsFormats
             br.AssertASCII("DCP\0");
             br.AssertASCII("DFLT");
             br.AssertInt32(0x20);
-            br.AssertByte(compression.Unk30);
+            br.AssertByte(compression.CompressionLevel);
             br.AssertByte(0);
             br.AssertByte(0);
             br.AssertByte(0);
@@ -776,7 +776,7 @@ namespace SoulsFormats
             bw.WriteASCII("DFLT");
             bw.WriteInt32(0x20);
 
-            bw.WriteByte(compression.Unk30);
+            bw.WriteByte(compression.CompressionLevel);
             bw.WriteByte(0);
             bw.WriteByte(0);
             bw.WriteByte(0);
@@ -1027,17 +1027,16 @@ namespace SoulsFormats
             [XmlAttribute]
             public int Unk14 { get; }
             [XmlAttribute]
-            public byte Unk30 { get; }
-            public byte CompressionLevel => Unk30;
+            public byte CompressionLevel { get; }
             [XmlAttribute]
             public byte Unk38 { get; }
 
-            public DcxDfltCompressionInfo(int unk04, int unk10, int unk14, byte unk30, byte unk38)
+            public DcxDfltCompressionInfo(int unk04, int unk10, int unk14, byte compressionLevel, byte unk38)
             {
                 Unk04 = unk04;
                 Unk10 = unk10;
                 Unk14 = unk14;
-                Unk30 = unk30;
+                CompressionLevel = compressionLevel;
                 Unk38 = unk38;
             }
 
@@ -1049,35 +1048,35 @@ namespace SoulsFormats
                         Unk04 = 0x10000;
                         Unk10 = 0x24;
                         Unk14 = 0x2C;
-                        Unk30 = 9;
+                        CompressionLevel = 9;
                         Unk38 = 0;
                         break;
                     case DfltCompressionPreset.DCX_DFLT_10000_44_9:
                         Unk04 = 0x10000;
                         Unk10 = 0x44;
                         Unk14 = 0x4C;
-                        Unk30 = 9;
+                        CompressionLevel = 9;
                         Unk38 = 0;
                         break;
                     case DfltCompressionPreset.DCX_DFLT_11000_44_8:
                         Unk04 = 0x11000;
                         Unk10 = 0x44;
                         Unk14 = 0x4C;
-                        Unk30 = 8;
+                        CompressionLevel = 8;
                         Unk38 = 0;
                         break;
                     case DfltCompressionPreset.DCX_DFLT_11000_44_9:
                         Unk04 = 0x11000;
                         Unk10 = 0x44;
                         Unk14 = 0x4C;
-                        Unk30 = 9;
+                        CompressionLevel = 9;
                         Unk38 = 0;
                         break;
                     case DfltCompressionPreset.DCX_DFLT_11000_44_9_15:
                         Unk04 = 0x11000;
                         Unk10 = 0x44;
                         Unk14 = 0x4C;
-                        Unk30 = 9;
+                        CompressionLevel = 9;
                         Unk38 = 15;
                         break;
                     default:
