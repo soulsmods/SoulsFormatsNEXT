@@ -794,7 +794,9 @@ namespace SoulsFormats
             bw.WriteInt32(8);
 
             long compressedStart = bw.Position;
-            ZlibHelper.WriteZlib(bw, 0xDA, data);
+            // Use maximum compression for the level-9 DFLT presets.
+            var level = compression.Unk30 == 9 ? CompressionLevel.SmallestSize : CompressionLevel.Optimal;
+            ZlibHelper.WriteZlib(bw, 0xDA, data, level);
             bw.FillInt32("CompressedSize", (int)(bw.Position - compressedStart));
         }
 

@@ -26,11 +26,19 @@ namespace SoulsFormats.Compression
         /// </summary>
         public static int WriteZlib(BinaryWriterEx bw, byte formatByte, byte[] input)
         {
+            return WriteZlib(bw, formatByte, input, CompressionLevel.Optimal);
+        }
+
+        /// <summary>
+        /// Compresses data at the requested level and writes it with a zlib wrapper.
+        /// </summary>
+        public static int WriteZlib(BinaryWriterEx bw, byte formatByte, byte[] input, CompressionLevel level)
+        {
             long start = bw.Position;
             bw.WriteByte(0x78);
             bw.WriteByte(formatByte);
 
-            using (var deflateStream = new DeflateStream(bw.Stream, CompressionMode.Compress, true))
+            using (var deflateStream = new DeflateStream(bw.Stream, level, true))
             {
                 deflateStream.Write(input, 0, input.Length);
             }
