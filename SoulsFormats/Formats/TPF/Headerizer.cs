@@ -1,54 +1,14 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
 using static DrSwizzler.DDS.DXEnums;
 using static SoulsFormats.DDS;
 using static SoulsFormats.TPF;
 
 namespace SoulsFormats
 {
-    /* BCn block sizes
-    BC1 (DXT1) - 8
-    BC2 (DXT3) - 16
-    BC3 (DXT5) - 16
-    BC4 (ATI1) - 8
-    BC5 (ATI2) - 16
-    BC6 - 16
-    BC7 - 16
-    */
     public static class Headerizer
     {
-        /* Known TPF texture formats
-          0 - DXT1
-          1 - DXT1
-          3 - DXT3
-          5 - DXT5
-          6 - B5G5R5A1_UNORM
-          9 - B8G8R8A8
-         10 - R8G8B8 on PC, A8G8B8R8 on PS3
-         16 - A8 swizzled on PS3
-         22 - A16B16G16R16f
-         23 - DXT5
-         24 - BC4
-         25 - DXT1
-         26 - 8-bit pallette indices per pixel, swizzled on PS3
-         33 - DXT5
-         36 - BC5
-        100 - BC6H_UF16
-        102 - BC7_UNORM
-        103 - ATI1
-        104 - ATI2
-        105 - A8B8G8R8
-        106 - BC7_UNORM
-        107 - BC7_UNORM
-        108 - DXT1 SRGB
-        109 - DXT1 SRGB
-        110 - DXT5 SRGB
-        112 - BC7_UNORM_SRGB
-        113 - BC6H_UF16
-        115 - BC6H_UF16
-        */
         /// <summary>
         /// Map to DXGI format
         /// </summary>
@@ -84,9 +44,6 @@ namespace SoulsFormats
             [112] = DXGI_FORMAT.BC7_UNORM_SRGB,
             [113] = DXGI_FORMAT.BC6H_UF16,
             [115] = DXGI_FORMAT.BC6H_UF16,
-            //Duskbloods (Switch 2) ASTC formats. The TPF's DXGI metadata field is
-            //used for these when present; these entries are a fallback only.
-            [0xCF] = DXGI_FORMAT.ASTC_8X8_UNORM,
         };
 
         /// <summary>
@@ -142,7 +99,7 @@ namespace SoulsFormats
             [1] = "DXT1",
             [3] = "DXT3",
             [5] = "DXT5",
-            [22] = "q\0\0\0", // 0x71 = D3DFMT_A16B16G16R16F; legacy fallback only — RGBA16 DXGI fields now get a DX10 header via DX10DXGI
+            [22] = "q\0\0\0",
             [23] = "DXT5",
             [24] = "ATI1",
             [25] = "DXT1",
@@ -444,14 +401,6 @@ namespace SoulsFormats
             }
             return images;
         }
-        /*
-        /// <summary>
-        /// Based on https://github.com/xenia-canary/xenia-canary/blob/15008ccecc495fb52d6c66cea0d48b71e19032c1/src/xenia/gpu/texture_util.cc#L108
-        /// </summary>
-        private static bool GetPackedMipOffset(int width, int height, int depth, )
-        {
-
-        }*/
 
         private static List<Image> ReadPS3Images(BinaryReaderEx br, int finalWidth, int finalHeight, int depth, int mipCount, DXGI_FORMAT dxgiFormat, byte format)
         {
