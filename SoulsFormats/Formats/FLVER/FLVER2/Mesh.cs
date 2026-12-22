@@ -265,6 +265,11 @@ namespace SoulsFormats
 
             /// <summary>
             /// An optional bounding box for meshes added in DS2.
+            ///
+            /// If the flver version is less than 0x2001A, this is an axis-aligned bounding box and uses the
+            /// <see cref="Min"/> and <see cref="Max"/> fields.
+            /// Otherwise, this is an oriented bounding box and uses the 
+            /// <see cref="HalfExtents"/>, <see cref="Orientation"/> and <see cref="Center"/> fields.
             /// </summary>
             public class BoundingBoxes
             {
@@ -277,35 +282,64 @@ namespace SoulsFormats
                 /// Maximum extent of the mesh.
                 /// </summary>
                 public Vector3 Max { get; set; }
-
+                
                 /// <summary>
-                /// Unknown; only present in Sekiro.
+                /// The distance from the center of the OBB to each of its faces.
                 /// </summary>
-                public Vector3 Unk { get; set; }
+                public Vector3 HalfExtents { get; set; }
 
                 /// <summary>
-                /// Creates a BoundingBoxes with default values.
+                /// The orientation of the OBB in euler angles in radians with XYZ rotation order.
+                /// </summary>
+                public Vector3 Orientation { get; set; }
+                
+                /// <summary>
+                /// The center of the OBB.
+                /// </summary>
+                public Vector3 Center { get; set; }
+                
+                /// <summary>
+                /// Creates a bounding box with default values.
                 /// </summary>
                 public BoundingBoxes()
                 {
                     Min = new Vector3(float.MinValue);
                     Max = new Vector3(float.MaxValue);
+                    
+                    HalfExtents = new Vector3(float.MaxValue);
+                    Orientation = new Vector3();
+                    Center = new Vector3();
                 }
 
-                internal BoundingBoxes(BinaryReaderEx br, FLVERHeader header)
+                internal BoundingBoxes(BinaryReaderEx br, FLVERHeader header) : this()
                 {
-                    Min = br.ReadVector3();
-                    Max = br.ReadVector3();
-                    if (header.Version >= 0x2001A)
-                        Unk = br.ReadVector3();
+                    if (header.Version < 0x2001A)
+                    {
+                        Min = br.ReadVector3();
+                        Max = br.ReadVector3();
+                    }
+                    else
+                    {
+                        HalfExtents = br.ReadVector3();
+                        Orientation = br.ReadVector3();
+                        Center = br.ReadVector3();
+                    }
                 }
+
 
                 internal void Write(BinaryWriterEx bw, FLVERHeader header)
                 {
-                    bw.WriteVector3(Min);
-                    bw.WriteVector3(Max);
-                    if (header.Version >= 0x2001A)
-                        bw.WriteVector3(Unk);
+                    if (header.Version < 0x2001A)
+                    {
+                        bw.WriteVector3(Min);
+                        bw.WriteVector3(Max);
+                    }
+                    else
+                    {
+                        bw.WriteVector3(HalfExtents);
+                        bw.WriteVector3(Orientation);
+                        bw.WriteVector3(Center);
+                    }
                 }
             }
         }
